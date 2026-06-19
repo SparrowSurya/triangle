@@ -29,6 +29,7 @@ set_target_properties(glfw PROPERTIES
 # ─── GLM (header-only; no lib file needed) ───────────────────────────────────
 add_library(glm INTERFACE)
 target_include_directories(glm INTERFACE ${EXT}/GLM/include)
+
 # ─── STB (header-only; no lib file needed) ───────────────────────────────────
 add_library(stb INTERFACE)
 target_include_directories(stb INTERFACE ${EXT}/stb/include)
@@ -44,6 +45,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     glad
     glfw
     glm
+    stb
 )
 
 # ─── Platform-specific system libraries ──────────────────────────────────────
