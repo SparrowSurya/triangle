@@ -47,7 +47,7 @@ int main()
 
     // build and compile our shader program
     // ------------------------------------
-    Shader ourShader("shaders/vert/vertex.vert", "shaders/frag/fragment.frag"); // you can name your shader files however you like
+    Shader ourShader("assets/shaders/vert/vertex.vert", "assets/shaders/frag/fragment.frag"); // you can name your shader files however you like
 
     // set up vertex data (and buffer(s)) and configure vertex attributes
     // ------------------------------------------------------------------
@@ -93,7 +93,6 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT);
 
         // render the triangle
-        ourShader.setFloat("xOffset", 0.5);
         ourShader.use();
         glBindVertexArray(VAO);
         glDrawArrays(GL_TRIANGLES, 0, 3);
