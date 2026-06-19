@@ -7,7 +7,7 @@ void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 void processInput(GLFWwindow *window);
 
 // settings
-const unsigned int SCR_WIDTH = 800;
+const unsigned int SCR_WIDTH = 600;
 const unsigned int SCR_HEIGHT = 600;
 
 const char *vertexShaderSource = "#version 330 core\n"
@@ -99,10 +99,28 @@ int main()
 
     // set up vertex data (and buffer(s)) and configure vertex attributes
     // ------------------------------------------------------------------
+    // float vertices[] = {
+    //     -0.5f, -0.5f, 0.0f, // left
+    //      0.5f, -0.5f, 0.0f, // right
+    //      0.0f,  0.5f, 0.0f  // top
+    // };
+
+    // B          C
+    //  +--------+
+    //  |        |
+    //  |        |
+    //  +--------+
+    // A          D
     float vertices[] = {
-        -0.5f, -0.5f, 0.0f, // left
-         0.5f, -0.5f, 0.0f, // right
-         0.0f,  0.5f, 0.0f  // top
+        // Triangle ABC
+        -0.5f, -0.5f, 0.0f, // A
+        -0.5f, +0.5f, 0.0f, // B
+        +0.5f, +0.5f, 0.0f, // C
+
+        // Triangle ACD
+        -0.5f, -0.5f, 0.0f, // A
+        +0.5f, +0.5f, 0.0f, // C
+        +0.5f, -0.5f, 0.0f, // D
     };
 
     unsigned int VBO, VAO;
@@ -126,7 +144,7 @@ int main()
 
 
     // uncomment this call to draw in wireframe polygons.
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
     // render loop
     // -----------
@@ -144,7 +162,7 @@ int main()
         // draw our first triangle
         glUseProgram(shaderProgram);
         glBindVertexArray(VAO); // seeing as we only have a single VAO there's no need to bind it every time, but we'll do so to keep things a bit more organized
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glDrawArrays(GL_TRIANGLES, 0, sizeof(vertices) / 3);
         // glBindVertexArray(0); // no need to unbind it every time
 
         // glfw: swap buffers and poll IO events (keys pressed/released, mouse moved etc.)
