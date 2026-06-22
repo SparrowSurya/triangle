@@ -14,6 +14,7 @@
 
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+void mouse_callback(GLFWwindow* window, double xpos, double ypos);
 void processInput(GLFWwindow *window);
 void loadTexture(const char *, unsigned int *);
 
@@ -22,7 +23,17 @@ const unsigned int SCR_WIDTH = 600;
 const unsigned int SCR_HEIGHT = 600;
 const float ASPECT_RATIO = (float) SCR_WIDTH / (float) SCR_HEIGHT;
 
-glm::vec3 pos = glm::vec3(0.0f, 0.0f, -5.0f);
+#define GRID_ROWS 20 // Represents Z-axis
+#define GRID_COLS 20 // Represents X-axis
+
+// Player position and orientation
+glm::vec3 pos;
+float yaw   = 0.0f; // horizontal look angle
+float pitch = 0.0f; // vertical look angle
+
+float lastX = SCR_WIDTH / 2.0f;
+float lastY = SCR_HEIGHT / 2.0f;
+bool firstMouse = true;
 
 int main()
 {
@@ -48,6 +59,10 @@ int main()
     }
     glfwMakeContextCurrent(window);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+
+    // Register mouse callback and disable cursor for FPS camera feel
+    glfwSetCursorPosCallback(window, mouse_callback);
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     // glad: load all OpenGL function pointers
     // ---------------------------------------
@@ -159,6 +174,9 @@ int main()
     loadTexture("assets/textures/grass-block-top.png", &block_top);
     loadTexture("assets/textures/grass-block-bottom.png", &block_bottom);
 
+    // Set initial player position (centered horizontally, raised slightly, placed at positive Z)
+    pos = glm::vec3(0.0f, 0.5f, ((float)GRID_ROWS / 2.0f) + 1.0f);
+
     // render loop
     // -----------
     while (!glfwWindowShouldClose(window))
@@ -176,21 +194,17 @@ int main()
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, block_bottom);
 
-        // Calculate transformations
-        glm::mat4 model = glm::mat4(1.0f);
-        model = glm::rotate(model, (float)glfwGetTime() * glm::radians(30.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-        // model = glm::translate(model, glm::vec3(0.5f, 0.5f, 0.5f));
-
+        // Compute view matrix using simple pitch and yaw rotations (Method A)
         glm::mat4 view = glm::mat4(1.0f);
-        // view = glm::translate(view, glm::vec3(0.0f, 0.0f, -5.0f));
-        view = glm::translate(view, pos);
+        view = glm::rotate(view, glm::radians(pitch), glm::vec3(1.0f, 0.0f, 0.0f)); // Rotation up/down (pitch)
+        view = glm::rotate(view, glm::radians(yaw),   glm::vec3(0.0f, 1.0f, 0.0f)); // Rotation left/right (yaw)
+        view = glm::translate(view, -pos);                                          // World translation
 
         glm::mat4 projection;
         projection = glm::perspective(glm::radians(45.0f), ASPECT_RATIO, 0.1f, 100.0f);
 
         // Activate shader and set uniforms
         ourShader.use();
-        ourShader.setMat4("model", model);
         ourShader.setMat4("view", view);
         ourShader.setMat4("projection", projection);
 
@@ -198,9 +212,22 @@ int main()
         ourShader.setInt("blockSide", 1);
         ourShader.setInt("blockBottom", 2);
 
-        // Draw indexed cube
         glBindVertexArray(VAO);
-        glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+
+        // Render floor grid of cubes
+        for (int x=0; x<10; x++) {
+            for (int z=0; z<10; z++) {
+                float px = 0.5f + (float)x - ((float)GRID_COLS / 2.0f);
+                float py = -0.5f;
+                float pz = 0.5f + (float)z - ((float)GRID_ROWS / 2.0f);
+
+                glm::mat4 model = glm::mat4(1.0f);
+                model = glm::translate(model, glm::vec3(px, py, pz));
+
+                ourShader.setMat4("model", model);
+                glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
+            }
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -226,18 +253,57 @@ void processInput(GLFWwindow *window)
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
 
+    // Simple axis-aligned movement relative to the global coordinates
     if (glfwGetKey(window, GLFW_KEY_UP) == GLFW_PRESS) {
-        pos.z += step;
+        pos.z -= step; // Move forward (towards negative Z)
     }
     if (glfwGetKey(window, GLFW_KEY_DOWN) == GLFW_PRESS) {
-        pos.z -= step;
-    }
-    if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
-        pos.x -= step;
+        pos.z += step; // Move backward (towards positive Z)
     }
     if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS) {
-        pos.x += step;
+        pos.x -= step; // Move left (towards negative X)
     }
+    if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS) {
+        pos.x += step; // Move right (towards positive X)
+    }
+    if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS) {
+        pos.y += step; // Move up (towards positive Y)
+    }
+    if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS) {
+        pos.y -= step; // Move down (towards negative Y)
+    }
+}
+
+// GLFW mouse callback to update yaw & pitch directly
+void mouse_callback(GLFWwindow* window, double xposIn, double yposIn)
+{
+    float xpos = static_cast<float>(xposIn);
+    float ypos = static_cast<float>(yposIn);
+
+    if (firstMouse)
+    {
+        lastX = xpos;
+        lastY = ypos;
+        firstMouse = false;
+    }
+
+    float xoffset = xpos - lastX;
+    float yoffset = lastY - ypos; // reversed since y-coordinates go from bottom to top
+    lastX = xpos;
+    lastY = ypos;
+
+    float sensitivity = 0.1f;
+    xoffset *= sensitivity;
+    yoffset *= sensitivity;
+
+    yaw   += xoffset;
+    pitch += yoffset;
+
+    // Clamp pitch to avoid screen flipping (look straight up / straight down limits)
+    if (pitch > 89.0f)
+        pitch = 89.0f;
+    if (pitch < -89.0f)
+        pitch = -89.0f;
 }
 
 void framebuffer_size_callback(GLFWwindow* window, int width, int height)
