@@ -76,7 +76,7 @@ int main()
 
     // build and compile our shader program
     // ------------------------------------
-    Shader ourShader("assets/shaders/vert/block.vert", "assets/shaders/frag/block.frag");
+    Shader ourShader(VERT_SHADER_PATH("block.vert"), FRAG_SHADER_PATH("block.frag"));
 
     // set up vertex data (and buffer(s)) and configure vertex attributes
     // ------------------------------------------------------------------
@@ -168,9 +168,9 @@ int main()
     // load and create textures
     // ------------------------
     unsigned int block_top, block_side, block_bottom;
-    loadTexture("assets/textures/grass-block-side.png", &block_side);
-    loadTexture("assets/textures/grass-block-top.png", &block_top);
-    loadTexture("assets/textures/grass-block-bottom.png", &block_bottom);
+    loadTexture(TEXTURE_PATH("grass-block-side.png"), &block_side);
+    loadTexture(TEXTURE_PATH("grass-block-top.png"), &block_top);
+    loadTexture(TEXTURE_PATH("grass-block-bottom.png"), &block_bottom);
 
     // Set initial player position (centered horizontally, raised slightly, placed at positive Z)
     pos = glm::vec3(0.0f, 0.5f, ((float)GRID_ROWS / 2.0f) + 1.0f);
