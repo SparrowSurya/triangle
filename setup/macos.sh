@@ -6,6 +6,7 @@
 #   1. Build GLFW from source → external/GLFW/
 #   2. Download GLM headers   → external/GLM/
 #   3. Generate GLAD loader   → external/GLAD/
+#   4. Download ImGui source  → external/imgui/
 #
 # Prerequisites (all free):
 #   • Xcode Command Line Tools  →  xcode-select --install
@@ -15,11 +16,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXT="$ROOT/external"
 
 GLFW_VERSION="3.4"
 GLM_VERSION="1.0.1"
+IMGUI_VERSION="1.92.8"
 
 # ─── Preflight checks ────────────────────────────────────────────────────────
 echo "══════════════════════════════════════════════════"
@@ -48,11 +50,14 @@ fi
 echo "  python3         : $(python3 --version)"
 echo ""
 
+# Pre setup
+mkdir -p "$EXT"
+
 # ─── 1. GLFW ─────────────────────────────────────────────────────────────────
 # We build from source (rather than copying from Homebrew) so we are guaranteed
 # to get the static archive (.a). Homebrew's glfw formula may only ship the
 # dynamic library (.dylib) depending on the formula version.
-echo "[1/3] Building GLFW $GLFW_VERSION static library..."
+echo "[1/4] Building GLFW $GLFW_VERSION static library..."
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT   # clean up on exit
@@ -75,6 +80,9 @@ cmake -S "$TMP/glfw-$GLFW_VERSION" -B "$TMP/glfw-build" \
 cmake --build "$TMP/glfw-build" --parallel > /dev/null 2>&1
 
 # Copy headers and static lib into external/
+mkdir -p "$EXT/GLFW/include/GLFW/"
+mkdir -p "$EXT/GLFW/lib/"
+
 cp -r "$TMP/glfw-$GLFW_VERSION/include/GLFW/" "$EXT/GLFW/include/GLFW/"
 cp    "$TMP/glfw-build/src/libglfw3.a"         "$EXT/GLFW/lib/libglfw3.a"
 
@@ -84,7 +92,7 @@ echo "    ✓ libglfw3.a → external/GLFW/lib/"
 
 # ─── 2. GLM ──────────────────────────────────────────────────────────────────
 echo ""
-echo "[2/3] Downloading GLM $GLM_VERSION (header-only)..."
+echo "[2/4] Downloading GLM $GLM_VERSION (header-only)..."
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -93,6 +101,7 @@ curl -fsSL \
     "https://github.com/g-truc/glm/archive/refs/tags/$GLM_VERSION.tar.gz" \
     -o "$TMP/glm.tar.gz"
 tar -xf "$TMP/glm.tar.gz" -C "$TMP"
+mkdir -p "$EXT/GLM/include/glm/"
 cp -r "$TMP/glm-$GLM_VERSION/glm/" "$EXT/GLM/include/glm/"
 
 trap - EXIT; rm -rf "$TMP"
@@ -105,7 +114,7 @@ echo "    ✓ glm/ headers → external/GLM/include/glm/"
 # We use a throw-away venv so we never touch the system Python or Homebrew's
 # managed environment (PEP 668 blocks direct `pip install` on modern systems).
 echo ""
-echo "[3/3] Generating GLAD OpenGL 3.3 Core loader..."
+echo "[3/4] Generating GLAD OpenGL 3.3 Core loader..."
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -120,14 +129,35 @@ python3 -m venv "$TMP/venv"
     --generator c    \
     --out-path "$TMP/glad-out"
 
+mkdir -p "$EXT/GLAD/include/glad/"
+mkdir -p "$EXT/GLAD/include/KHR/"
+mkdir -p "$EXT/GLAD/src/"
+
 cp "$TMP/glad-out/include/glad/glad.h"       "$EXT/GLAD/include/glad/"
 cp "$TMP/glad-out/include/KHR/khrplatform.h" "$EXT/GLAD/include/KHR/"
 cp "$TMP/glad-out/src/glad.c"                "$EXT/GLAD/src/"
 
-trap - EXIT; rm -rf "$TMP"   # venv disappears with the temp dir
+# ─── 4. ImGui ─────────────────────────────────────────────────────────────────
+echo ""
+echo "[4/4] Downloading ImGui $IMGUI_VERSION..."
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+curl -fsSL \
+    "https://github.com/ocornut/imgui/archive/refs/tags/v$IMGUI_VERSION.tar.gz" \
+    -o "$TMP/imgui.tar.gz"
+tar -xf "$TMP/imgui.tar.gz" -C "$TMP"
+
+mkdir -p "$EXT/imgui/"
+cp -r "$TMP/imgui-$IMGUI_VERSION/"* "$EXT/imgui/"
+
+# ─── Remarks ────────────────────────────────────────────────────────────────────
+trap - EXIT; rm -rf "$TMP"
 echo "    ✓ glad.h          → external/GLAD/include/glad/"
 echo "    ✓ khrplatform.h   → external/GLAD/include/KHR/"
 echo "    ✓ glad.c          → external/GLAD/src/"
+echo "    ✓ ImGui source → external/imgui/"
 
 # ─── Done ────────────────────────────────────────────────────────────────────
 echo ""
